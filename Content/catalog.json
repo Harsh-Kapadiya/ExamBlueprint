@@ -227,6 +227,10 @@
     {
       "slug": "system-design",
       "name": "System Design"
+    },
+    {
+      "slug": "java-script",
+      "name": "Java Script"
     }
   ]
 }
