@@ -216,5 +216,11 @@
       "code": "",
       "name": "Operation Research"
     }
+  ],
+  "companies": [
+    {
+      "slug": "accenture",
+      "name": "Accenture"
+    }
   ]
 }
