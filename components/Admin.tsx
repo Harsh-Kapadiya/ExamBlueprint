@@ -13,16 +13,24 @@ import {
   MAX_FILES,
   plural,
   pyqFile,
+  ROUNDS,
   SEMESTERS,
   slugify,
   subjectDir,
   type Catalog,
   type Category,
-  type Exam,
   type Subject,
 } from '@/lib/rules';
 
 type Repo = { files: Map<string, number>; catalog: Catalog };
+type Entry = { slug: string; name: string };
+
+// Sections stored as one folder per catalog entry: Content/<section>/<slug>/<file>.pdf
+const SHELVES = {
+  placements: { field: 'companies', noun: 'company', label: 'Company', title: 'Companies', placeholder: 'Amazon', kinds: ROUNDS },
+  skills: { field: 'tracks', noun: 'skill track', label: 'Skill track', title: 'Skill tracks', placeholder: 'System Design', kinds: undefined },
+} as const;
+type Shelf = keyof typeof SHELVES;
 type Run = (message: string, changes: Change[]) => Promise<boolean>;
 
 // shadcn-style form controls in the site theme
@@ -52,6 +60,8 @@ export default function Admin({ token }: { token: string }) {
   const [branch, setBranch] = useState('');
   const [semester, setSemester] = useState(1);
   const [slug, setSlug] = useState('');
+  const [mode, setMode] = useState<'subjects' | Shelf>('subjects');
+  const [pick, setPick] = useState('');
 
   const reload = useCallback(
     () =>
@@ -89,6 +99,10 @@ export default function Admin({ token }: { token: string }) {
     .filter((s) => s.branch === branch && s.semester === semester)
     .sort((a, b) => a.name.localeCompare(b.name));
   const subject = subjects.find((s) => s.slug === slug);
+  const shelf = mode === 'subjects' ? undefined : SHELVES[mode];
+  const entries: Entry[] = shelf ? [...(repo?.catalog[shelf.field] ?? [])].sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const entry = entries.find((e) => e.slug === pick);
+  const folder = entry && { dir: `Content/${mode}/${entry.slug}`, kinds: shelf?.kinds };
 
   const banner = 'flex items-start gap-3 rounded-lg border bg-card px-4 py-3 text-sm shadow-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0';
 
@@ -132,61 +146,106 @@ export default function Admin({ token }: { token: string }) {
         <>
           <fieldset className="flex flex-wrap gap-4 rounded-xl border bg-card p-5 md:p-6">
             <legend className="sr-only">Working on</legend>
-            {repo.catalog.branches.length > 1 && (
-              <label className={label}>
-                Branch
-                <select className={field} value={branch} onChange={(e) => (setBranch(e.target.value), setSlug(''))}>
-                  {repo.catalog.branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
+            <label className={label}>
+              Section
+              <select className={field} value={mode} onChange={(e) => (setMode(e.target.value as typeof mode), setPick(''))}>
+                <option value="subjects">Semester material</option>
+                <option value="placements">Placement papers</option>
+                <option value="skills">Skills</option>
+              </select>
+            </label>
+            {shelf ? (
+              <label className={`${label} min-w-60 flex-1`}>
+                {shelf.label}
+                <select className={field} value={pick} onChange={(e) => setPick(e.target.value)}>
+                  <option value="">{entries.length ? `Choose a ${shelf.noun}` : `No ${shelf.noun}s yet, add one below`}</option>
+                  {entries.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.name}
                     </option>
                   ))}
                 </select>
               </label>
+            ) : (
+              <>
+                {repo.catalog.branches.length > 1 && (
+                  <label className={label}>
+                    Branch
+                    <select className={field} value={branch} onChange={(e) => (setBranch(e.target.value), setSlug(''))}>
+                      {repo.catalog.branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className={label}>
+                  Semester
+                  <select className={field} value={semester} onChange={(e) => (setSemester(Number(e.target.value)), setSlug(''))}>
+                    {SEMESTERS.map((n) => (
+                      <option key={n} value={n}>
+                        Semester {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={`${label} min-w-60 flex-1`}>
+                  Subject
+                  <select className={field} value={slug} onChange={(e) => setSlug(e.target.value)}>
+                    <option value="">{subjects.length ? 'Choose a subject' : 'No subjects yet, add one below'}</option>
+                    {subjects.map((s) => (
+                      <option key={s.slug} value={s.slug}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
             )}
-            <label className={label}>
-              Semester
-              <select className={field} value={semester} onChange={(e) => (setSemester(Number(e.target.value)), setSlug(''))}>
-                {SEMESTERS.map((n) => (
-                  <option key={n} value={n}>
-                    Semester {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={`${label} min-w-60 flex-1`}>
-              Subject
-              <select className={field} value={slug} onChange={(e) => setSlug(e.target.value)}>
-                <option value="">{subjects.length ? 'Choose a subject' : 'No subjects yet, add one below'}</option>
-                {subjects.map((s) => (
-                  <option key={s.slug} value={s.slug}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
           </fieldset>
 
-          <Section id="upload" title="Upload">
-            {subject ? <Upload subject={subject} repo={repo} busy={!!busy} run={run} /> : <p className={empty}>Choose a subject first.</p>}
-          </Section>
-          <Section id="materials" title="Uploaded files">
-            {subject ? <Materials subject={subject} repo={repo} busy={!!busy} run={run} /> : <p className={empty}>Choose a subject first.</p>}
-          </Section>
-          <Section id="subjects" title={`Subjects in semester ${semester}`}>
-            <Subjects branch={branch} semester={semester} subjects={subjects} repo={repo} busy={!!busy} run={run} />
-          </Section>
+          {shelf && mode !== 'subjects' ? (
+            <>
+              <Section id="upload" title="Upload">
+                {folder ? <Upload key={mode} folder={folder} repo={repo} busy={!!busy} run={run} /> : <p className={empty}>Choose a {shelf.noun} first.</p>}
+              </Section>
+              <Section id="materials" title="Uploaded files">
+                {folder ? <Materials prefix={`${folder.dir}/`} name={entry.name} repo={repo} busy={!!busy} run={run} /> : <p className={empty}>Choose a {shelf.noun} first.</p>}
+              </Section>
+              <Section id="shelf" title={shelf.title}>
+                <Shelves key={mode} mode={mode} entries={entries} repo={repo} busy={!!busy} run={run} />
+              </Section>
+            </>
+          ) : (
+            <>
+              <Section id="upload" title="Upload">
+                {subject ? <Upload key={mode} subject={subject} repo={repo} busy={!!busy} run={run} /> : <p className={empty}>Choose a subject first.</p>}
+              </Section>
+              <Section id="materials" title="Uploaded files">
+                {subject ? <Materials prefix={`${subjectDir(subject)}/`} name={subject.name} repo={repo} busy={!!busy} run={run} /> : <p className={empty}>Choose a subject first.</p>}
+              </Section>
+              <Section id="subjects" title={`Subjects in semester ${semester}`}>
+                <Subjects branch={branch} semester={semester} subjects={subjects} repo={repo} busy={!!busy} run={run} />
+              </Section>
+            </>
+          )}
         </>
       )}
     </div>
   );
 }
 
-type Row = { file: File; head: Uint8Array; year: number; exam: Exam; n: number; title: string; replace: boolean };
-type Props = { subject: Subject; repo: Repo; busy: boolean; run: Run };
+type Row = { file: File; head: Uint8Array; year: number; kind: string; n: number; title: string; replace: boolean };
+type Props = { repo: Repo; busy: boolean; run: Run };
 
-function Upload({ subject, repo, busy, run }: Props) {
+/**
+ * Uploads to one subject (any category) or one folder of a shelf: dated names (<year>-<kind>.pdf)
+ * when the folder has kinds (placement rounds), titled names otherwise (skill notes).
+ */
+function Upload({ subject, folder, repo, busy, run }: Props & { subject?: Subject; folder?: { dir: string; kinds?: Record<string, string> } }) {
   const [category, setCategory] = useState<Category>('pyq');
+  const kinds: Record<string, string> | undefined = folder ? folder.kinds : category === 'pyq' ? EXAMS : undefined;
   const [rows, setRows] = useState<Row[]>([]);
   const [inputKey, setInputKey] = useState(0);
   const thisYear = new Date().getFullYear();
@@ -199,7 +258,8 @@ function Upload({ subject, repo, busy, run }: Props) {
           file,
           head: new Uint8Array(await file.slice(0, 5).arrayBuffer()),
           year: Number(name.match(/20\d\d/)?.[0] ?? thisYear),
-          exam: name.includes('mid') ? 'midsem' : name.includes('supp') ? 'supplementary' : 'endsem',
+          // ponytail: a first guess from the file name ("mid", "supp", "int", "pra"); the admin can change it
+          kind: Object.keys(kinds ?? EXAMS).slice(1).find((k) => name.includes(k.slice(0, 3))) ?? Object.keys(kinds ?? EXAMS)[0],
           n: 1,
           title: slugify(file.name),
           replace: false,
@@ -211,8 +271,8 @@ function Upload({ subject, repo, busy, run }: Props) {
   const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   // FR-A-02, FR-A-03: the exact target path and every problem, shown before anything is sent.
-  const dir = `${subjectDir(subject)}/${category}`;
-  const paths = rows.map((r) => `${dir}/${category === 'pyq' ? pyqFile(r.year, r.exam, r.n) : `${slugify(r.title)}.pdf`}`);
+  const dir = folder ? folder.dir : `${subjectDir(subject!)}/${category}`;
+  const paths = rows.map((r) => `${dir}/${kinds ? pyqFile(r.year, r.kind, r.n) : `${slugify(r.title)}.pdf`}`);
   const problems = rows.map((r, i) => {
     const result = check(paths[i], r.file.size, r.head, repo.catalog);
     if (typeof result === 'string') return result;
@@ -223,7 +283,7 @@ function Upload({ subject, repo, busy, run }: Props) {
   const ready = rows.length > 0 && rows.length <= MAX_FILES && problems.every((p) => !p) && !busy;
 
   const upload = async () => {
-    const where = `${subject.branch}/sem${subject.semester}/${subject.slug}`;
+    const where = (folder ? folder.dir : subjectDir(subject!)).slice('Content/'.length); // FR-A-04 message
     if (await run(`content: add ${plural(rows.length, 'file')} to ${where}`, rows.map((r, i) => ({ path: paths[i], data: r.file })))) {
       setRows([]);
       setInputKey((k) => k + 1);
@@ -233,16 +293,18 @@ function Upload({ subject, repo, busy, run }: Props) {
   return (
     <>
       <div className="flex flex-wrap items-end gap-4">
-        <label className={label}>
-          Type
-          <select className={field} value={category} onChange={(e) => setCategory(e.target.value as Category)}>
-            {Object.entries(CATEGORIES).map(([id, text]) => (
-              <option key={id} value={id}>
-                {text}
-              </option>
-            ))}
-          </select>
-        </label>
+        {subject && (
+          <label className={label}>
+            Type
+            <select className={field} value={category} onChange={(e) => setCategory(e.target.value as Category)}>
+              {Object.entries(CATEGORIES).map(([id, text]) => (
+                <option key={id} value={id}>
+                  {text}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className={label}>
           PDF files, up to 6 MB each
           <input key={inputKey} type="file" accept="application/pdf,.pdf" multiple className={cn(field, "py-2 file:mr-3 file:rounded file:border-0 file:bg-muted file:px-2 file:text-sm file:text-foreground")} onChange={(e) => add(e.target.files)} />
@@ -257,16 +319,16 @@ function Upload({ subject, repo, busy, run }: Props) {
                 <p className="mr-auto basis-full font-medium sm:basis-auto">
                   {r.file.name} <span className="text-sm text-muted-foreground">{fmtSize(r.file.size)}</span>
                 </p>
-                {category === 'pyq' ? (
+                {kinds ? (
                   <>
                     <label className={label}>
                       Year
                       <input type="number" min={2000} max={thisYear} value={r.year} onChange={(e) => update(i, { year: Number(e.target.value) })} className={`${field} w-24`} />
                     </label>
                     <label className={label}>
-                      Exam
-                      <select className={field} value={r.exam} onChange={(e) => update(i, { exam: e.target.value as Exam })}>
-                        {Object.entries(EXAMS).map(([id, text]) => (
+                      {folder ? 'Round' : 'Exam'}
+                      <select className={field} value={r.kind} onChange={(e) => update(i, { kind: e.target.value })}>
+                        {Object.entries(kinds).map(([id, text]) => (
                           <option key={id} value={id}>
                             {text}
                           </option>
@@ -274,7 +336,7 @@ function Upload({ subject, repo, busy, run }: Props) {
                       </select>
                     </label>
                     <label className={label}>
-                      Paper no.
+                      {folder ? 'Set no.' : 'Paper no.'}
                       <input type="number" min={1} max={99} value={r.n} onChange={(e) => update(i, { n: Number(e.target.value) })} className={`${field} w-20`} />
                     </label>
                   </>
@@ -309,8 +371,7 @@ function Upload({ subject, repo, busy, run }: Props) {
   );
 }
 
-function Materials({ subject, repo, busy, run }: Props) {
-  const prefix = `${subjectDir(subject)}/`;
+function Materials({ prefix, name: owner, repo, busy, run }: Props & { prefix: string; name: string }) {
   const list = [...repo.files].filter(([p]) => p.startsWith(prefix)).sort(([a], [b]) => a.localeCompare(b));
 
   const replace = async (path: string, file?: File) => {
@@ -329,7 +390,7 @@ function Materials({ subject, repo, busy, run }: Props) {
     await run(`content: delete ${path.slice(8)}`, [{ path, data: null }]);
   };
 
-  if (!list.length) return <p className={empty}>Nothing uploaded for {subject.name} yet.</p>;
+  if (!list.length) return <p className={empty}>Nothing uploaded for {owner} yet.</p>;
   return (
     <ul className="divide-y rounded-lg border">
       {list.map(([path, bytes]) => (
@@ -357,15 +418,17 @@ function Materials({ subject, repo, busy, run }: Props) {
   );
 }
 
+/** Every catalog change: validated with the build's own rules, then committed as one file. */
+const saveCatalog = (run: Run, next: Catalog, message: string) => {
+  const errors = checkCatalog(next);
+  if (errors.length) return alert(errors.join('\n'));
+  return run(message, [{ path: 'Content/catalog.json', data: `${JSON.stringify(next, null, 2)}\n` }]);
+};
+
 function Subjects({ branch, semester, subjects, repo, busy, run }: { branch: string; semester: number; subjects: Subject[]; repo: Repo; busy: boolean; run: Run }) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const save = (subjectsNext: Subject[], message: string) => {
-    const next = { ...repo.catalog, subjects: subjectsNext };
-    const errors = checkCatalog(next);
-    if (errors.length) return alert(errors.join('\n'));
-    return run(message, [{ path: 'Content/catalog.json', data: `${JSON.stringify(next, null, 2)}\n` }]);
-  };
+  const save = (subjectsNext: Subject[], message: string) => saveCatalog(run, { ...repo.catalog, subjects: subjectsNext }, message);
 
   const slug = slugify(name);
   const taken = subjects.some((s) => s.slug === slug);
@@ -382,9 +445,9 @@ function Subjects({ branch, semester, subjects, repo, busy, run }: { branch: str
       {subjects.length > 0 && (
         <ul className="mb-6 divide-y rounded-lg border">
           {subjects.map((s) => (
-            <SubjectRow
+            <CatalogRow
               key={s.slug}
-              subject={s}
+              entry={s}
               busy={busy}
               onSave={(n, c) =>
                 save(
@@ -418,20 +481,66 @@ function Subjects({ branch, semester, subjects, repo, busy, run }: { branch: str
   );
 }
 
-function SubjectRow({ subject, busy, onSave }: { subject: Subject; busy: boolean; onSave: (name: string, code: string) => void }) {
-  const [name, setName] = useState(subject.name);
-  const [code, setCode] = useState(subject.code);
-  const changed = name.trim() !== subject.name || code.trim() !== subject.code;
+/** Add or rename the entries of a shelf (companies, skill tracks). */
+function Shelves({ mode, entries, repo, busy, run }: Props & { mode: Shelf; entries: Entry[] }) {
+  const { field, noun, placeholder } = SHELVES[mode];
+  const [name, setName] = useState('');
+  const save = (next: Entry[], message: string) => saveCatalog(run, { ...repo.catalog, [field]: next }, message);
+  const slug = slugify(name);
+  const taken = entries.some((c) => c.slug === slug);
+  const add = async () => {
+    if (await save([...entries, { slug, name: name.trim() }], `content: add ${noun} ${name.trim()}`)) setName('');
+  };
+
+  return (
+    <>
+      {entries.length > 0 && (
+        <ul className="mb-6 divide-y rounded-lg border">
+          {entries.map((c) => (
+            <CatalogRow
+              key={c.slug}
+              entry={c}
+              busy={busy}
+              onSave={(n) => save(entries.map((x) => (x.slug === c.slug ? { ...x, name: n } : x)), `content: update ${noun} ${c.slug}`)}
+            />
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-end gap-3">
+        <label className={`${label} min-w-56 flex-1`}>
+          New {noun} name
+          <input value={name} onChange={(e) => setName(e.target.value)} className={field} placeholder={placeholder} />
+        </label>
+        <button type="button" className={primary} disabled={busy || !slug || taken} onClick={add}>
+          Add {noun}
+        </button>
+      </div>
+      {name && (
+        <p className={cn('mt-2 text-sm', taken ? 'text-destructive' : 'text-muted-foreground')}>
+          {taken ? `A ${noun} with that name already exists.` : `Its address will be /${mode}/${slug}. This cannot be changed later.`}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Rename a subject, company or skill track; the Code field shows only for subjects. */
+function CatalogRow({ entry, busy, onSave }: { entry: { name: string; code?: string }; busy: boolean; onSave: (name: string, code: string) => void }) {
+  const [name, setName] = useState(entry.name);
+  const [code, setCode] = useState(entry.code ?? '');
+  const changed = name.trim() !== entry.name || code.trim() !== (entry.code ?? '');
   return (
     <li className="flex flex-wrap items-end gap-3 p-4">
       <label className={`${label} min-w-56 flex-1`}>
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} className={field} />
       </label>
-      <label className={label}>
-        Code
-        <input value={code} onChange={(e) => setCode(e.target.value)} className={`${field} w-32`} />
-      </label>
+      {entry.code !== undefined && (
+        <label className={label}>
+          Code
+          <input value={code} onChange={(e) => setCode(e.target.value)} className={`${field} w-32`} />
+        </label>
+      )}
       <button type="button" className={primary} disabled={busy || !changed || !name.trim()} onClick={() => onSave(name.trim(), code.trim())}>
         Save
       </button>

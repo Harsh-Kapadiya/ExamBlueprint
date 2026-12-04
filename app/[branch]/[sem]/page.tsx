@@ -76,7 +76,7 @@ export default async function SemesterPage(props: Params) {
                         {papers.length ? `${plural(papers.length, 'paper')}, ${yearSpan(papers)}` : 'No question papers yet'}
                       </span>
                       <span className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <OmrSheet subject={s} papers={papers} compact />
+                        <OmrSheet name={s.name} papers={papers} compact />
                         <span className="flex flex-wrap gap-1.5">
                           {counts.map(([c, count]) => (
                             <span key={c} className="rounded-full border px-2.5 py-0.5 text-xs tracking-tight">

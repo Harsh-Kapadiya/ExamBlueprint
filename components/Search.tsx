@@ -41,16 +41,16 @@ export default function Search() {
     : !index
       ? 'Loading search (first time only)…'
       : !words.length
-        ? 'Type a subject, a short name like DAA, or an exam and year like "endsem 2023".'
+        ? 'Type a subject, a short name like DAA, an exam and year like "endsem 2023", or a company.'
         : !results.length
           ? `Nothing for "${q.trim()}". Many subjects are still blank, so try just the subject name.`
           : '';
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={open} className="gap-2 rounded-full pr-2 text-muted-foreground">
+      <Button type="button" variant="outline" size="sm" onClick={open} className="gap-2 rounded-full text-muted-foreground sm:pr-2">
         <SearchIcon aria-hidden className="size-4" />
-        Search
+        <span className="sr-only sm:not-sr-only">Search</span>
         <kbd className="hidden rounded-md border bg-muted px-1.5 font-sans text-xs sm:inline">/</kbd>
       </Button>
       <dialog

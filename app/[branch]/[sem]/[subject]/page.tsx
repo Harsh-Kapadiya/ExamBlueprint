@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { ArrowUpRight, Download, Eye, FileText } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
+import FileRow from '@/components/FileRow';
 import OmrSheet from '@/components/OmrSheet';
 import PageHeader from '@/components/PageHeader';
-import Preview from '@/components/Preview';
 import ShareButton from '@/components/ShareButton';
 import { RememberVisit } from '@/components/Visit';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { loadContent } from '@/lib/content';
-import { anchor, CATEGORIES, downloadName, EXAMS, fmtSize, handDownUrl, plural, yearSpan, type Category, type Item } from '@/lib/rules';
+import { anchor, CATEGORIES, downloadName, EXAMS, handDownUrl, plural, yearSpan, type Category, type Item } from '@/lib/rules';
 import { cn } from '@/lib/utils';
 
 type Params = { params: Promise<{ branch: string; sem: string; subject: string }> };
@@ -40,36 +40,12 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
   return { title: `${s.name}, semester ${s.semester}`, description, openGraph: { title: `${s.name}: NIT Patna papers`, description } };
 }
 
-// Row actions: 44px tall on phones (NFR-UX-01), compact on desktop
-const action = cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'h-11 gap-1.5 px-2.5 md:h-9 md:px-3 [&_svg]:size-4');
-
 function Row({ item, label, subject }: { item: Item; label: string; subject: string }) {
-  const href = `/${item.path}`; // Content/ is published at /Content/ by the build
+  const id = anchor(item);
   return (
-    <li id={anchor(item)} className="lazy-row flex scroll-mt-24 flex-wrap items-center gap-x-1 px-3 py-2 md:px-4">
-      <span className="mr-auto flex items-center gap-3 py-2 pr-2">
-        <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span>
-          {label}
-          <span className="ml-2 text-sm text-muted-foreground tabular-nums">{fmtSize(item.bytes)}</span>
-        </span>
-      </span>
-      <span className="flex">
-        <a className={action} href={href} target="_blank" rel="noopener">
-          <Eye aria-hidden />
-          View
-        </a>
-        <a className={action} href={href} download={downloadName(item)}>
-          <Download aria-hidden />
-          Download
-        </a>
-        <ShareButton className={action} path={`${subjectPath(item)}#${anchor(item)}`} title={`${subject}, ${item.title}`} />
-      </span>
-      <Preview src={href} title={item.title} className={action} />
-    </li>
+    <FileRow id={id} path={item.path} bytes={item.bytes} label={label} download={downloadName(item)} share={`/${item.branch}/sem${item.semester}/${item.subject}#${id}`} shareTitle={`${subject}, ${item.title}`} />
   );
 }
-const subjectPath = (i: Item) => `/${i.branch}/sem${i.semester}/${i.subject}`;
 
 export default async function SubjectPage(props: Params) {
   const { s, b, mine } = await find(props);
@@ -86,7 +62,7 @@ export default async function SubjectPage(props: Params) {
         title={s.name}
         meta={`${[s.code, `Semester ${s.semester}`].filter(Boolean).join(', ')}. ${mine.length ? `${summary(mine)}.` : 'Left blank so far.'}`}
       >
-        <OmrSheet subject={s} papers={papers} />
+        <OmrSheet name={s.name} where={`${s.name}, semester ${s.semester}`} papers={papers} />
         <div className="mt-6 flex flex-wrap gap-2">
           {present.length > 1 &&
             present.map((c) => (
@@ -108,7 +84,7 @@ export default async function SubjectPage(props: Params) {
               Nothing for {s.name} yet, and we never fill pages with fake papers. If you sat this exam, your copy could get a junior through the night before.
             </p>
             <Button asChild className="mt-6 gap-2">
-              <a href={handDownUrl(s.name, s.semester)} target="_blank" rel="noopener">
+              <a href={handDownUrl(`${s.name}, semester ${s.semester}`)} target="_blank" rel="noopener">
                 Hand one down
                 <ArrowUpRight aria-hidden className="size-4" />
               </a>
@@ -154,7 +130,7 @@ export default async function SubjectPage(props: Params) {
         {mine.length > 0 && (
           <p className="text-sm text-muted-foreground">
             Have a paper that's missing here?{' '}
-            <a href={handDownUrl(s.name, s.semester)} target="_blank" rel="noopener" className="font-medium text-foreground underline decoration-ink underline-offset-4">
+            <a href={handDownUrl(`${s.name}, semester ${s.semester}`)} target="_blank" rel="noopener" className="font-medium text-foreground underline decoration-ink underline-offset-4">
               Hand it down
             </a>
             .

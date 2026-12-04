@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Analytics } from "@vercel/analytics/next"
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { Hero } from '@/components/ui/hero-1';
 import { Button } from '@/components/ui/button';
 import { ContinueLink } from '@/components/Visit';
@@ -9,12 +9,16 @@ import { handDownUrl, plural, REPO, SEMESTERS } from '@/lib/rules';
 import { cn } from '@/lib/utils';
 
 export default function Home() {
-  const { catalog, items } = loadContent();
+  const { catalog, items, placements, skills } = loadContent();
   // ponytail: the hero's semester boxes use the first branch; add a branch switch when a second one exists
   const b = catalog.branches[0];
   const subjects = catalog.subjects.filter((s) => s.branch === b.id);
   const filesOf = (sem: number, slug?: string) => items.filter((i) => i.branch === b.id && i.semester === sem && (!slug || i.subject === slug));
   const withPapers = subjects.filter((s) => filesOf(s.semester, s.slug).length).length;
+  const companies = new Set(placements.map((p) => p.company)).size;
+  const tracks = new Set(skills.map((s) => s.track)).size;
+  const band = 'group flex items-center justify-between gap-6 rounded-2xl border bg-card p-6 transition-colors hover:border-foreground/30 md:p-8';
+  const arrow = 'size-6 shrink-0 text-muted-foreground transition-transform duration-300 group-hover:translate-x-1 group-hover:text-foreground';
 
   return (
     <>
@@ -100,6 +104,33 @@ export default function Home() {
             );
           })}
         </ol>
+
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
+          <Link href="/placements" className={band}>
+            <span>
+              <span className="block text-sm font-medium tracking-tight text-muted-foreground">Placement season</span>
+              <span className="text-gradient mt-1 block pb-1 text-3xl font-semibold tracking-tighter md:text-4xl">The test before the offer.</span>
+              <span className="mt-1 block max-w-prose text-muted-foreground">
+                {placements.length
+                  ? `${plural(placements.length, 'paper')} from ${companies} ${companies === 1 ? 'company' : 'companies'}: the online assessments and interview questions your seniors sat.`
+                  : 'Online assessments and interview questions from the drives your seniors sat, company by company.'}
+              </span>
+            </span>
+            <ChevronRight aria-hidden className={arrow} />
+          </Link>
+          <Link href="/skills" className={band}>
+            <span>
+              <span className="block text-sm font-medium tracking-tight text-muted-foreground">Beyond the syllabus</span>
+              <span className="text-gradient mt-1 block pb-1 text-3xl font-semibold tracking-tighter md:text-4xl">The syllabus they don't teach.</span>
+              <span className="mt-1 block max-w-prose text-muted-foreground">
+                {skills.length
+                  ? `${plural(skills.length, 'file')} across ${plural(tracks, 'track')}: system design, databases, AI engineering and more.`
+                  : 'System design, databases, AI engineering and more: the notes your seniors used to get job-ready.'}
+              </span>
+            </span>
+            <ChevronRight aria-hidden className={arrow} />
+          </Link>
+        </div>
 
         <div className="mt-6 flex flex-col gap-6 rounded-2xl border border-dashed p-6 md:flex-row md:items-center md:justify-between md:p-8">
           <div>

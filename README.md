@@ -2,7 +2,7 @@
 
 A single, well-organised place where NIT Patna students can find previous-year question papers (PYQs) and study material, arranged by branch, semester and subject. All content lives in this repository; the website reads it from here.
 
-> **Document status:** Draft v0.6 · 12 October 2026 · Owner: Harsh
+> **Document status:** Draft v0.7 · 4 December 2026 · Owner: Harsh
 >
 > This README contains the Product Requirements Document (Part A) and the Software Requirements Specification (Part B). No application code will be written until this document has been reviewed and the open questions in [§A10](#a10-open-questions) have been answered.
 
@@ -93,6 +93,8 @@ P0 = required for launch · P1 = shortly after launch · P2 = later.
 | Student portal | Lazy loading: no PDF is fetched until a student opens it | P0 |
 | Content pipeline | Automatic PDF compression and fast-web-view optimisation after every upload | P0 |
 | Student portal | Site-wide search (client-side, no server) | P0 |
+| Student portal | Placement papers by company: online assessments, interview questions, practice sets | P0 |
+| Student portal | Skill tracks (System Design, DB Engineer, AI Engineer and so on): notes, roadmaps, cheat sheets | P0 |
 | Student portal | Light and dark theme following the device setting | P0 |
 | Student portal | Filters on the subject page (category, year, examination) | P1 |
 | Student portal | Search-engine optimisation: page titles, descriptions, sitemap | P1 |
@@ -103,6 +105,7 @@ P0 = required for launch · P1 = shortly after launch · P2 = later.
 | Admin panel | Validation of type, size, name and duplicates | P0 |
 | Admin panel | Replace and delete with confirmation | P0 |
 | Admin panel | Subject (catalog) management | P0 |
+| Admin panel | Company and skill-track management, with uploads to each | P0 |
 | Admin panel | Activity log of recent content changes | P1 |
 | Admin panel | Review queue for student-submitted material | P2 |
 
@@ -112,6 +115,10 @@ P0 = required for launch · P1 = shortly after launch · P2 = later.
 /                                   Home: choose branch (if more than one) and semester
 /[branch]/sem[n]                   Semester: list of subjects
 /[branch]/sem[n]/[subject]         Subject: materials grouped by category
+/placements                         Placements: every company, filled ones first
+/placements/[company]              Company: coverage sheet and papers by year
+/skills                             Skills: every skill track
+/skills/[track]                    Skill track: its notes, roadmaps and cheat sheets
 /admin                              Admin page (sign-in required): upload, uploaded files, subjects
 /Content/...                        The PDF files themselves
 ```
@@ -302,17 +309,26 @@ This follows the folders already set up in the repository (`Content/CSE/sem1` to
 ```
 Content/
 ├── catalog.json
-└── CSE/
-    └── sem3/
-        └── data-structure/          (example subject)
-            ├── pyq/
-            │   ├── 2024-endsem.pdf
-            │   └── 2024-midsem.pdf
-            ├── notes/
-            │   └── unit-1-arrays-and-linked-lists.pdf
-            └── slides/
-                └── sorting-algorithms.pdf
+├── CSE/
+│   └── sem3/
+│       └── data-structure/          (example subject)
+│           ├── pyq/
+│           │   ├── 2024-endsem.pdf
+│           │   └── 2024-midsem.pdf
+│           ├── notes/
+│           │   └── unit-1-arrays-and-linked-lists.pdf
+│           └── slides/
+│               └── sorting-algorithms.pdf
+├── placements/
+│   └── amazon/                      (example company)
+│       ├── 2025-oa.pdf
+│       └── 2025-interview.pdf
+└── skills/
+    └── system-design/               (example skill track)
+        └── cap-theorem-cheat-sheet.pdf
 ```
+
+`placements` and `skills` are reserved: no branch may use either name.
 
 ### B3.2 Catalog (`Content/catalog.json`)
 
@@ -331,6 +347,12 @@ The values below are illustrative.
       "code": "CS0000",
       "name": "Data Structures"
     }
+  ],
+  "companies": [
+    { "slug": "amazon", "name": "Amazon" }
+  ],
+  "tracks": [
+    { "slug": "system-design", "name": "System Design" }
   ]
 }
 ```
@@ -343,6 +365,7 @@ The values below are illustrative.
 | `subjects[].slug` | Kebab-case; unique within its branch and semester; cannot change once the subject has files, because URLs depend on it. |
 | `subjects[].code` | Subject code as printed in the curriculum; may be empty. |
 | `subjects[].name` | Display name. |
+| `companies[]`, `tracks[]` | Optional lists. `slug` is kebab-case, unique within its list and fixed once it has files; `name` is the display name. |
 
 ### B3.3 Categories and file naming
 
@@ -359,6 +382,8 @@ The values below are illustrative.
 - `<exam>`: one of `midsem`, `endsem`, `supplementary`.
 - `-<n>`: optional, from 2 upwards, used only when more than one paper exists for the same year and examination.
 - `<title>`: kebab-case, 3 to 80 characters, letters `a–z`, digits and hyphens.
+
+Placement papers sit in `Content/placements/<company>/` and are named `<year>-<round>[-<n>].pdf`, where `<round>` is one of `oa` (online assessment), `interview` (interview questions) or `practice` (practice set), for example `2025-oa.pdf`. Skill-track files sit in `Content/skills/<track>/` and are named like notes: `<title>.pdf`, for example `cap-theorem-cheat-sheet.pdf`. Neither has subfolders.
 
 The admin panel generates these names; admins do not type file names by hand.
 
@@ -406,6 +431,9 @@ The admin panel generates these names; admins do not type file names by hand.
 | FR-S-14 | **Share.** Every paper and every subject with files shall have a Share action that uses the device share sheet, or copies the link where none exists. A shared paper link opens the subject page with that paper highlighted. Subject pages publish an honest link-preview description (what the page actually contains). | P0 |
 | FR-S-15 | **Continue.** The home page shall offer "Continue with *subject*" for the last subject opened on this device, with a *Forget* control. Stored in localStorage only; the site works when storage is unavailable. | P1 |
 | FR-S-16 | Downloads shall be saved as `<subject>-<file>.pdf` (for example `dbms-2024-endsem.pdf`). | P0 |
+| FR-S-17 | **Placements.** `/placements` shall list every catalog company: those with papers as cards (count, years, compact coverage sheet), the rest as blank chips. Each company page shall show a coverage sheet of years against OA and Interview (Practice once one exists), then the papers grouped by year, newest first, with the same actions as FR-S-05 and FR-S-14. Downloads are saved as `<company>-<file>.pdf`. Linked from the header and the home page. | P0 |
+| FR-S-18 | **Skills.** `/skills` shall list every catalog skill track the same way. Each track page shall list its files by title, with the same actions as FR-S-05 and FR-S-14. Linked from the header and the home page. | P0 |
+| FR-S-19 | Search (FR-S-06) shall also match company and track names, placement rounds (`oa`, `interview`, `practice`) and skill-file titles. | P0 |
 
 ### B4.2 Admin panel
 
@@ -422,6 +450,7 @@ The admin panel generates these names; admins do not type file names by hand.
 | FR-A-09 | Admins shall be able to sign out from every admin page. | P0 |
 | FR-A-10 | The panel shall only create commits that change paths under `Content/`. | P0 |
 | FR-A-11 | The dashboard shall list the 20 most recent commits that changed `Content/`, with author, time and changed files. | P1 |
+| FR-A-12 | A **Section** control shall switch the panel between semester material, placement papers and skills. For placements and skills the admin picks a company or track, uploads (year, round and set number for placement papers; a title for skill files), replaces and deletes files as in FR-A-02 to FR-A-08, and can add or rename companies and tracks in `catalog.json` as in FR-A-06. | P0 |
 
 ### B4.3 Build and content pipeline
 
@@ -442,7 +471,7 @@ The same validation module is used by the admin panel, the build and CI.
 | V-01 | File type | Extension is `.pdf` and the file content begins with `%PDF-`. |
 | V-02 | File size | 6 MB or less per file. |
 | V-03 | File name | Matches the category's pattern in [§B3.3](#b33-categories-and-file-naming). |
-| V-04 | Location | Branch, semester and subject exist in `catalog.json`; the category is one of the six defined. |
+| V-04 | Location | Branch, semester and subject exist in `catalog.json` and the category is one of the six defined; or, for `Content/placements/` and `Content/skills/`, the company or track exists in `catalog.json`. |
 | V-05 | Duplicate | No file already exists at the target path, unless the admin explicitly chose **Replace**. |
 | V-06 | Path safety | The final path is under `Content/` and contains no `..` or spaces; only the root and branch folders contain capital letters. |
 | V-07 | Batch size | At most 20 files per submission. |
@@ -580,6 +609,7 @@ Import the repository into Vercel, add the environment variables from [§B7.3](#
 | 0.4 | 12 October 2026 | Content layout aligned with the repository's existing folders: `Content/<BRANCH>/sem<n>/<subject>/`; catalog filled with the 29 CSE subjects found there (Q6). |
 | 0.5 | 12 October 2026 | UI redesign around the supplied hero component: shadcn/ui structure, monochrome theme, graph-paper page headers, Geist, lucide icons (§B2.5, §B7.1). |
 | 0.6 | 13 October 2026 | "Handed down" concept from a design council (§A2.1): new copy throughout, roll-number semester boxes in the hero, coverage sheet (FR-S-13), share (FR-S-14), continue (FR-S-15), per-subject download names (FR-S-16), hand-one-down links now P0 (FR-S-12), search matches short names and exam ids, headline contrast fixed to AA. |
+| 0.7 | 4 December 2026 | Placements (FR-S-17): company-wise online assessments, interview questions and practice sets with a coverage sheet. Skills (FR-S-18): skill tracks such as System Design, DB Engineer and AI Engineer. Both are in search (FR-S-19) and managed from the admin panel (FR-A-12); catalog gains optional `companies` and `tracks`. |
 
 ## Licence
 

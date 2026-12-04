@@ -3,6 +3,8 @@ import "./globals.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Search from "@/components/Search";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { REPO } from "@/lib/rules";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
@@ -21,13 +23,20 @@ export default function RootLayout({
     <html lang="en">
       <body className="flex min-h-dvh flex-col">
         <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-md">
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
+          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 md:px-6">
             <Link href="/" className="flex items-baseline gap-2 rounded-md">
-              <span className="text-xl font-semibold tracking-tighter">
+              <span className="text-lg font-semibold tracking-tighter whitespace-nowrap sm:text-xl">
                 Exam Blueprint
               </span>
             </Link>
-            <Search />
+            <nav aria-label="Sections" className="flex items-center gap-0.5 sm:gap-1">
+              {[["/placements", "Placements"], ["/skills", "Skills"]].map(([href, text]) => (
+                <Link key={href} href={href} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "px-2 sm:px-3")}>
+                  {text}
+                </Link>
+              ))}
+              <Search />
+            </nav>
           </div>
         </header>
         <main className="flex-1">{children}</main>

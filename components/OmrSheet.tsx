@@ -1,22 +1,29 @@
-import { anchor, EXAMS, handDownUrl, sheetYears, type Exam, type Item, type Subject } from '@/lib/rules';
+import { anchor, EXAMS, handDownUrl, ROUNDS, sheetYears } from '@/lib/rules';
 import { cn } from '@/lib/utils';
 
-const ROWS: [Exam, string][] = [
-  ['midsem', 'Mid'],
-  ['endsem', 'End'],
-  ['supplementary', 'Supp'],
-];
+// [kind, short label, full label, shown only once a paper of that kind exists]
+type Row = [kind: string, short: string, long: string, optional?: boolean];
+// ponytail: Supp row only once a supplementary paper exists; most subjects never have one
+export const EXAM_ROWS: Row[] = [['midsem', 'Mid', EXAMS.midsem], ['endsem', 'End', EXAMS.endsem], ['supplementary', 'Supp', EXAMS.supplementary, true]];
+export const ROUND_ROWS: Row[] = [['oa', 'OA', ROUNDS.oa], ['interview', 'Interview', ROUNDS.interview], ['practice', 'Practice', ROUNDS.practice, true]];
+type Paper = { year?: number; exam?: string; round?: string; category?: string; file: string };
 
 /**
  * The coverage sheet: years across, exams down, one OMR bubble per paper. Built only from files
  * that exist. A filled bubble opens the paper; a blank one asks for it ("hand it down").
  * `compact` is the small, non-interactive version for subject cards.
  */
-export default function OmrSheet({ subject, papers, compact }: { subject: Subject; papers: Item[]; compact?: boolean }) {
+export default function OmrSheet({ name, where = name, rows: all = EXAM_ROWS, papers, compact }: {
+  name: string;
+  /** Who a blank bubble asks for, as in "DBMS, semester 3" */
+  where?: string;
+  rows?: Row[];
+  papers: Paper[];
+  compact?: boolean;
+}) {
   const years = sheetYears(papers);
-  // ponytail: Supp row only once a supplementary paper exists; most subjects never have one
-  const rows = ROWS.filter(([e]) => e !== 'supplementary' || papers.some((p) => p.exam === e));
-  const at = (y: number, e: Exam) => papers.find((p) => p.year === y && p.exam === e);
+  const at = (y: number, k: string) => papers.find((p) => p.year === y && (p.exam ?? p.round) === k);
+  const rows = all.filter(([k, , , optional]) => !optional || papers.some((p) => (p.exam ?? p.round) === k));
   const filled = rows.reduce((n, [e]) => n + years.filter((y) => at(y, e)).length, 0);
 
   if (compact)
@@ -32,7 +39,7 @@ export default function OmrSheet({ subject, papers, compact }: { subject: Subjec
     <figure className="mt-8">
       <div className="-mx-1 overflow-x-auto px-1 pb-1">
         <table className="border-separate border-spacing-0 text-sm">
-          <caption className="sr-only">Question papers for {subject.name} by year. Filled bubbles are uploaded.</caption>
+          <caption className="sr-only">Papers for {name} by year. Filled bubbles are uploaded.</caption>
           <thead>
             <tr>
               <td />
@@ -44,21 +51,21 @@ export default function OmrSheet({ subject, papers, compact }: { subject: Subjec
             </tr>
           </thead>
           <tbody>
-            {rows.map(([e, short]) => (
+            {rows.map(([e, short, long]) => (
               <tr key={e}>
                 <th scope="row" className="pr-3 text-left text-xs font-medium tracking-tight text-muted-foreground">
                   {short}
                 </th>
                 {years.map((y) => {
                   const p = at(y, e);
-                  const name = `${EXAMS[e]} ${y}`;
+                  const paper = `${long} ${y}`;
                   return (
                     <td key={y} className="text-center">
                       <a
-                        href={p ? `#${anchor(p)}` : handDownUrl(subject.name, subject.semester, name)}
+                        href={p ? `#${anchor(p)}` : handDownUrl(where, paper)}
                         {...(p ? {} : { target: '_blank', rel: 'noopener' })}
-                        aria-label={p ? `${name}: open` : `${name}: not uploaded yet. Hand it down`}
-                        title={p ? `${name}` : `${name}: not uploaded yet`}
+                        aria-label={p ? `${paper}: open` : `${paper}: not uploaded yet. Hand it down`}
+                        title={p ? paper : `${paper}: not uploaded yet`}
                         className="group inline-flex size-11 items-center justify-center rounded-full"
                       >
                         <span

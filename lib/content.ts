@@ -1,7 +1,7 @@
 import fs from 'node:fs';
-import { byPaper, check, checkCatalog, type Catalog, type Item } from './rules.ts';
+import { byPaper, byPlacement, check, checkCatalog, type Catalog, type Item, type Placement, type Skill } from './rules.ts';
 
-let memo: { catalog: Catalog; items: Item[]; problems: string[] } | undefined;
+let memo: { catalog: Catalog; items: Item[]; placements: Placement[]; skills: Skill[]; problems: string[] } | undefined;
 
 /**
  * Reads Content/ at build time (FR-B-01, FR-B-02). An invalid catalog fails the build; an invalid
@@ -14,6 +14,8 @@ export function loadContent() {
   if (errors.length) throw new Error(`Content/catalog.json is invalid:\n${errors.join('\n')}`);
 
   const items: Item[] = [];
+  const placements: Placement[] = [];
+  const skills: Skill[] = [];
   const problems: string[] = [];
   const head = new Uint8Array(5);
   for (const rel of fs.readdirSync('Content', { recursive: true }) as string[]) {
@@ -26,9 +28,13 @@ export function loadContent() {
     fs.closeSync(fd);
     const result = check(path, stat.size, head, catalog);
     if (typeof result === 'string') problems.push(`${path}: ${result}`);
+    else if ('company' in result) placements.push(result);
+    else if ('track' in result) skills.push(result);
     else items.push(result);
   }
   items.sort(byPaper);
+  placements.sort(byPlacement);
+  skills.sort((a, b) => a.track.localeCompare(b.track) || a.title.localeCompare(b.title));
   if (problems.length) console.warn(`Left off the site:\n${problems.join('\n')}`);
-  return (memo = { catalog, items, problems });
+  return (memo = { catalog, items, placements, skills, problems });
 }
