@@ -222,5 +222,11 @@
       "slug": "accenture",
       "name": "Accenture"
     }
+  ],
+  "tracks": [
+    {
+      "slug": "system-design",
+      "name": "System Design"
+    }
   ]
 }
